@@ -48,13 +48,27 @@ function validate(text: string): void {
     throw new Error("entry must not be only whitespace");
   }
   // The brief demands every part of a complete recipe; check each is present.
+  // Revision pass 3: the protein figure must not be a bare claim — parse the
+  // per-ingredient breakdown out of the text and check it actually sums to
+  // the headline figure, so a typo in either place fails loudly instead of
+  // shipping a dishonest number to the judge.
+  const protein = text.match(/PROTEIN ~(\d+)g: eggs (\d+)g \+ yogurt (\d+)g \+ cheddar (\d+)g \+ bread (\d+)g/);
+  if (!protein) {
+    throw new Error("entry is missing its protein breakdown");
+  }
+  const [, headline, ...parts] = protein;
+  const sum = parts.reduce((acc, grams) => acc + Number(grams), 0);
+  if (Math.abs(sum - Number(headline)) > 1) {
+    throw new Error(
+      `protein breakdown sums to ${sum}g but the headline says ~${headline}g`,
+    );
+  }
   const required: [string, RegExp][] = [
     ["catchy name", /THE DORM-RAID POWER SCRAMBLE/],
     ["10-minute claim", /10 minutes/],
     ["one-pan claim", /one pan/],
     ["ingredient amounts", /YOU NEED: 2 eggs; 100g Greek yogurt; 30g cheddar/],
     ["five numbered steps in order", /\n1\. [\s\S]*\n2\. [\s\S]*\n3\. [\s\S]*\n4\. [\s\S]*\n5\. /],
-    ["protein figure per serving", /PROTEIN ~35g: eggs 12g \+ yogurt 10g \+ cheddar 7g \+ bread 6g/],
     ["basic-fridge ingredients", /frozen spinach/i],
     ["a swap for missing ingredients", /SWAP:/],
   ];
